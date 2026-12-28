@@ -1,0 +1,66 @@
+----------------------------------------------------------------------------------------------------------------
+
+#Check whether mysql listen on localhost not on all ipv4 networks
+
+nano /etc/mysql/mysql.conf.d/mysqld.cnf
+----------------------------------------------------------------------------------------------------------------
+
+#check this in above 
+
+[mysqld]
+bind-address = 127.0.0.1
+mysqlx-bind-address = 127.0.0.1
+----------------------------------------------------------------------------------------------------------------
+
+#Prepare Runtime Directory
+
+mkdir -p /run/mysqld
+chown mysql:mysql /run/mysqld
+----------------------------------------------------------------------------------------------------------------
+
+#start mysql
+
+mysqld --user=mysql --daemonize \
+  --pid-file=/run/mysqld/mysqld.pid \
+  --socket=/run/mysqld/mysqld.sock
+----------------------------------------------------------------------------------------------------------------
+
+#Check whether mysql is running or not
+  
+mysqladmin --socket=/run/mysqld/mysqld.sock ping
+----------------------------------------------------------------------------------------------------------------
+
+#open mysql
+
+mysql -u root
+----------------------------------------------------------------------------------------------------------------
+
+#create database
+
+create database aab617;
+----------------------------------------------------------------------------------------------------------------
+
+#Create user and grant privileges to jks for aab617
+
+CREATE USER 'jks'@'localhost'
+IDENTIFIED BY 'jks@1729';
+
+GRANT ALL PRIVILEGES ON aab617.* TO 'jks'@'localhost';
+GRANT SHUTDOWN ON *.* TO 'jks'@'localhost';
+
+FLUSH PRIVILEGES;
+
+exit;
+----------------------------------------------------------------------------------------------------------------
+
+#start again mysql with jks user
+
+mysql -u jks -p -h 127.0.0.1 aab617
+----------------------------------------------------------------------------------------------------------------
+
+#use aab617 database and create database tables
+
+use aab617;
+
+after this use dbstr.txt
+----------------------------------------------------------------------------------------------------------------

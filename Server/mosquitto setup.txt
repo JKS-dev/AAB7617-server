@@ -1,0 +1,62 @@
+#check that the main configuration includes the additional configuration directory
+
+grep -n 'include_dir' /etc/mosquitto/mosquitto.conf
+
+--> it should include this
+
+include_dir /etc/mosquitto/conf.d
+----------------------------------------------------------------------------------------------------------------
+
+#create configuration
+
+mkdir -p /etc/mosquitto/conf.d
+
+cat > /etc/mosquitto/conf.d/aab617.conf <<'EOF'
+listener 1883 0.0.0.0
+allow_anonymous true
+log_type all
+log_dest stdout
+EOF
+----------------------------------------------------------------------------------------------------------------
+
+#prepare runtime directory to start mosquitto
+
+mkdir -p /run/mosquitto
+chown mosquitto:mosquitto /run/mosquitto
+----------------------------------------------------------------------------------------------------------------
+
+#Start mosquitto in daemon mode
+
+mosquitto -c /etc/mosquitto/mosquitto.conf -d
+----------------------------------------------------------------------------------------------------------------
+
+#Check is it running or not
+
+pgrep -a mosquitto
+----------------------------------------------------------------------------------------------------------------
+
+#check listening port
+
+ss -lnt | grep 1883
+
+---> it should show this
+
+0.0.0.0:1883
+----------------------------------------------------------------------------------------------------------------
+
+#checking mosquitto working
+
+--> Run this a terminal and keep open
+
+timeout 5 mosquitto_sub \
+  -h 127.0.0.1 \
+  -t 'aab617/test' \
+  -C 1 -v &
+
+-->run this on another terminal
+  
+sleep 1
+mosquitto_pub -h 127.0.0.1 \
+  -t 'aab617/test' \
+  -m 'AAB617 MQTT Connected'
+----------------------------------------------------------------------------------------------------------------

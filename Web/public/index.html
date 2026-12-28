@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MQTT Dashboard</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; }
+        .switch-container { display: flex; flex-wrap: wrap; justify-content: center; }
+        .switch { padding: 20px; margin: 10px; background: lightgray; border-radius: 5px; }
+        .on { background: green; color: white; }
+    </style>
+</head>
+<body>
+    <h1> <a href="https://github.com/termux/termux-boot/releases/download/v0.8.0/termux-boot_v0.8.0+github.debug.apk">Dashboard</a></h1>
+    <div id="switches" class="switch-container"></div>
+
+    <script>
+    function toggleSwitch(switchId) {
+    const switchDiv = document.getElementById("switch-" + switchId);
+    if (!switchDiv) return;
+
+    const currentState = switchDiv.classList.contains("on") ? 1 : 0;
+    const newState = currentState ? 0 : 1;
+
+    const deviceId = String(switchId)[0];
+
+    const topic = `u/d/${deviceId}/${switchId}`;
+
+    socket.emit("publish_mqtt", {
+        topic: topic,
+        payload: String(newState)
+    });
+}
+        const socket = io();
+
+        socket.on("switch_states", data => {
+            const container = document.getElementById("switches");
+            container.innerHTML = "";
+            data.forEach(switchData => {
+                const div = document.createElement("div");
+                div.className = "switch";
+                div.id = "switch-" + switchData.switch_id;
+                div.textContent = `Switch ${switchData.switch_id}: ${switchData.state ? "ON" : "OFF"}`;
+                div.onclick = () => toggleSwitch(switchData.switch_id);
+                if (switchData.state) div.classList.add("on");
+                container.appendChild(div);
+            });
+        });
+
+        socket.on("mqtt_update", ({ topic, payload }) => {
+            const switchId = topic.split("/").pop();
+            const switchDiv = document.getElementById("switch-" + switchId);
+            if (switchDiv) {
+                switchDiv.textContent = `Switch ${switchId}: ${payload === "1" ? "ON" : "OFF"}`;
+                switchDiv.classList.toggle("on", payload === "1");
+            }
+        });
+
+        socket.emit("get_switch_states");
+    </script>
+</body>
+</html>
+

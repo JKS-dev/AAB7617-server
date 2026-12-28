@@ -1,0 +1,35 @@
+# Comments start with a hash symbol
+
+# 1. Environment & Secrets (Never commit API keys or passwords)
+.env
+.env.local
+secrets.json
+
+# 2. Dependencies & Packages
+node_modules/
+vendor/
+venv/
+
+# 3. Build & Compiled Outputs
+dist/
+build/
+*.o
+*.exe
+
+# 4. Logs & Temporary Files
+*.log
+*.tmp
+temp/
+
+# 5. Operating System & Editor Files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# 6. Exceptions (Use '!' to track a specific file inside an ignored pattern)
+!important.log
+
+
+#firebase service account key   
+serviceAccountKey.json

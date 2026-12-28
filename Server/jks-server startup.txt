@@ -1,0 +1,39 @@
+#create boot folder
+
+mkdir -p ~/.termux/boot
+----------------------------------------------------------------------------------------------------------------
+
+#create startup script at
+nano ~/.termux/boot/jks-server
+
+----------------------------------------------------------------------------------------------------------------
+#startup-script
+
+#!/data/data/com.termux/files/usr/bin/bash
+
+LOG="$HOME/server.log"
+exec >> "$LOG" 2>&1
+
+echo "Starting jks-server: $(date)"
+
+# Keep device awake
+termux-wake-lock
+
+# Wait for network initialization
+sleep 30
+
+# Start SSH
+if ! pgrep -x sshd >/dev/null; then
+    sshd
+    echo "SSH started."
+fi
+
+# Start mDNS advertiser
+mDns start
+
+echo "mDns Started"
+----------------------------------------------------------------------------------------------------------------
+
+#make it executable
+
+chmod +x ~/.termux/boot/jks-server

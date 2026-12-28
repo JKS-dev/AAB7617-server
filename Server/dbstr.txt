@@ -1,0 +1,23 @@
+CREATE TABLE devices (
+    device_index INT AUTO_INCREMENT PRIMARY KEY,
+    device_id VARCHAR(50) UNIQUE NOT NULL,  -- MAC address of the device
+    device_name VARCHAR(100) NOT NULL,
+    button_count INT NOT NULL,
+    last_active TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+CREATE TABLE switches (
+    switch_id INT PRIMARY KEY,                  -- Unique switch ID (device_index * 100 + switch_number)
+    device_index INT NOT NULL,
+    state TINYINT(1) NOT NULL DEFAULT 0,        -- 0 (OFF) or 1 (ON)
+    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (device_index) REFERENCES devices(device_index) ON DELETE CASCADE
+);
+CREATE TABLE logs (
+    log_id INT AUTO_INCREMENT PRIMARY KEY,
+    device_index INT NOT NULL,
+    switch_id INT NOT NULL,
+    state TINYINT(1) NOT NULL,                  -- 0 (OFF) or 1 (ON)
+    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (device_index) REFERENCES devices(device_index) ON DELETE CASCADE,
+    FOREIGN KEY (switch_id) REFERENCES switches(switch_id) ON DELETE CASCADE
+);

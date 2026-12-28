@@ -1,0 +1,211 @@
+----------------------------------------------------------------------------------------------------------------
+
+#create log Directory
+
+mkdir -p /root/logs /run/mysqld
+chown mysql:mysql /run/mysqld
+----------------------------------------------------------------------------------------------------------------
+
+#startup script
+
+nano /root/start-aab617.sh
+
+-->copy the below one and paste
+
+#!/bin/bash
+
+ROOT=/root
+LOG="$ROOT/logs"
+
+mkdir -p "$LOG" /run/mysqld
+chown mysql:mysql /run/mysqld
+
+is_running() {
+    pgrep -f "$1" >/dev/null 2>&1
+}
+
+echo "================================"
+echo "       AAB617 SERVER START"
+echo "================================"
+
+# 1. MySQL
+if pgrep -x mysqld >/dev/null; then
+    echo "[OK] MySQL already running"
+else
+    echo "[START] MySQL"
+    nohup /usr/bin/mysqld_safe --user=mysql \
+        >> "$LOG/mysql.log" 2>&1 </dev/null &
+fi
+
+# Wait for MySQL
+for i in $(seq 1 30); do
+    if mysqladmin ping --silent >/dev/null 2>&1; then
+        echo "[OK] MySQL ready"
+        break
+    fi
+    sleep 2
+done
+
+if ! mysqladmin ping --silent >/dev/null 2>&1; then
+    echo "[ERROR] MySQL failed to start"
+    exit 1
+fi
+
+# 2. Mosquitto
+if pgrep -x mosquitto >/dev/null; then
+    echo "[OK] Mosquitto already running"
+else
+    echo "[START] Mosquitto"
+    mosquitto -c /etc/mosquitto/mosquitto.conf -d
+fi
+
+sleep 2
+
+# 3. Cloudflare Tunnel
+if is_running 'cloudflared.*tunnel run.*--token-file /etc/cloudflared/token'; then
+    echo "[OK] Cloudflare Tunnel already running"
+else
+    echo "[START] Cloudflare Tunnel"
+
+    if [ -r /etc/cloudflared/token ]; then
+        nohup /usr/bin/cloudflared \
+            --pidfile /var/run/cloudflared.pid \
+            --autoupdate-freq 24h0m0s \
+            tunnel run \
+            --token-file /etc/cloudflared/token \
+            >> "$LOG/cloudflared.log" 2>&1 </dev/null &
+    else
+        echo "[ERROR] Cloudflare token file missing"
+    fi
+fi
+
+# 4. Python MQTT Bridge
+if is_running 'python.*[/]root/aab/Python/bridge.py'; then
+    echo "[OK] Python bridge already running"
+else
+    echo "[START] Python bridge"
+
+    cd /root/aab/Python || exit 1
+
+    nohup ./venv/bin/python bridge.py \
+        >> "$LOG/bridge.log" 2>&1 </dev/null &
+fi
+
+# 5. Node.js Web Interface
+cd /root/aab/Web || exit 1
+
+export NVM_DIR="/root/.nvm"
+export PATH="/root/.nvm/versions/node/v26.15.1/bin:$PATH"
+
+if is_running '[n]ode index.js'; then
+    echo "[OK] Node.js application already running"
+else
+    echo "[START] Node.js application"
+
+    nohup npm run dev \
+        >> "$LOG/node.log" 2>&1 </dev/null &
+fi
+
+echo "================================"
+echo "       AAB617 START COMPLETE"
+echo "================================"
+
+-->Save and exit, now make it executable
+
+chmod +x /root/start-aab617.sh
+----------------------------------------------------------------------------------------------------------------
+
+#Create stop script
+
+nano /root/stop-aab617.sh
+
+-->copy and paste the below command
+
+#!/bin/bash
+
+echo "Stopping AAB617 services..."
+
+# Node.js
+pkill -f '[n]ode index.js' 2>/dev/null || true
+
+# All AAB617 Python bridge instances
+pkill -f '[b]ridge.py' 2>/dev/null || true
+
+# Cloudflare Tunnel
+pkill -f '[c]loudflared.*tunnel run.*--token-file /etc/cloudflared/token' 2>/dev/null || true
+
+# Mosquitto
+pkill -x mosquitto 2>/dev/null || true
+
+# MySQL
+if mysqladmin ping --silent >/dev/null 2>&1; then
+    echo "[STOP] MySQL"
+    mysqladmin shutdown || echo "[WARNING] MySQL shutdown failed"
+else
+    echo "[OK] MySQL already stopped"
+fi
+
+echo "AAB617 shutdown commands completed."
+
+-->save and exit, now make it executable
+
+chmod +x /root/stop-aab617.sh
+----------------------------------------------------------------------------------------------------------------
+
+#create status check script
+
+nano /root/status-aab617.sh
+
+-->copy and paste the below command
+
+#!/bin/bash
+
+check() {
+    if pgrep -f "$2" >/dev/null 2>&1; then
+        printf "RUNNING  %-20s\n" "$1"
+    else
+        printf "STOPPED  %-20s\n" "$1"
+    fi
+}
+
+echo "========== AAB617 STATUS =========="
+
+check "MySQL" 'mysqld'
+check "Mosquitto" '[m]osquitto -c'
+check "Cloudflare" 'cloudflared.*tunnel run.*--token-file /etc/cloudflared/token'
+check "Python Bridge" '[b]ridge.py'
+check "Node Web" '[n]ode index.js'
+
+echo "==================================="
+
+-->save and exit, now make it executable
+
+chmod +x /root/status-aab617.sh
+----------------------------------------------------------------------------------------------------------------
+
+#making automatic boot when startup of phone
+
+-->run these command in termux not in ubuntu
+
+mkdir -p ~/.termux/boot
+nano ~/.termux/boot/start-aab617
+
+-->copy and paste the below command
+
+#!/data/data/com.termux/files/usr/bin/bash
+
+# Keep Android awake
+termux-wake-lock
+
+# Wait for Android networking to initialize
+sleep 25
+
+# Start Ubuntu and all AAB617 services
+nohup "$HOME/ubuntu24" \
+    -c '/root/start-aab617.sh' \
+    >> "$HOME/aab617-boot.log" 2>&1 < /dev/null &
+
+-->save and exit, now make it executable
+
+chmod +x ~/.termux/boot/start-aab617
+----------------------------------------------------------------------------------------------------------------

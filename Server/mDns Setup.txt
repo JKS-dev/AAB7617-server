@@ -1,0 +1,94 @@
+----------------------------------------------------------------------------------------------------------------
+#mDns Setup
+
+curl -sL https://raw.githubusercontent.com/sm-o3/termux-mdns/main/install.sh | bash -s -- jks-server.local
+----------------------------------------------------------------------------------------------------------------
+#mDns_advertiser.py
+
+use mDns_advertiser.py
+----------------------------------------------------------------------------------------------------------------
+#change hardcoded xiaomi.local hostname
+
+
+cat > "$PREFIX/bin/mDns" <<'SH'
+#!/data/data/com.termux/files/usr/bin/bash
+
+HOME_DIR="$HOME"
+SCRIPT="$HOME_DIR/mdns_advertiser.py"
+LOG="$HOME_DIR/mdns_advertiser.log"
+PIDFILE="$HOME_DIR/mdns_advertiser.pid"
+HOSTNAME=$(cat "$HOME_DIR/.mdns_hostname" 2>/dev/null)
+
+[ -n "$HOSTNAME" ] || HOSTNAME="xiaomi.local"
+
+case "$1" in
+    start)
+        if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+            echo "mDNS already running (PID: $(cat "$PIDFILE"))"
+            exit 0
+        fi
+
+        rm -f "$PIDFILE"
+        echo "Starting mDNS for $HOSTNAME..."
+
+        nohup python -u "$SCRIPT" >> "$LOG" 2>&1 &
+        PID=$!
+        echo "$PID" > "$PIDFILE"
+
+        sleep 2
+
+        if kill -0 "$PID" 2>/dev/null; then
+            echo "mDNS started successfully."
+            echo "Hostname: $HOSTNAME"
+        else
+            rm -f "$PIDFILE"
+            echo "Startup failed. Check: mDns logs"
+        fi
+        ;;
+
+    stop)
+        if [ -f "$PIDFILE" ]; then
+            PID=$(cat "$PIDFILE")
+            kill "$PID" 2>/dev/null
+            rm -f "$PIDFILE"
+            echo "mDNS stopped."
+        else
+            echo "mDNS is not running."
+        fi
+        ;;
+
+    status)
+        if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+            echo "mDNS running (PID: $(cat "$PIDFILE"))"
+            echo "Hostname: $HOSTNAME"
+        else
+            echo "mDNS stopped."
+        fi
+        ;;
+
+    logs)
+        tail -n 50 "$LOG"
+        ;;
+
+    *)
+        echo "Usage: mDns {start|stop|status|logs}"
+        ;;
+esac
+SH
+
+chmod +x "$PREFIX/bin/mDns"
+
+----------------------------------------------------------------------------------------------------------------
+
+#if wanted to change hostname
+
+echo "jks.server.local" > ~/.mdns_hostname
+----------------------------------------------------------------------------------------------------------------
+
+#some common commands
+
+mDns stop
+mDns start
+mDns status
+python mDns_advertiser.py
+cat ~/.mdns_hostname #To view running hostname

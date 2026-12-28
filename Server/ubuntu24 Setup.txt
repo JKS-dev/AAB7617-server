@@ -1,0 +1,129 @@
+----------------------------------------------------------------------------------------------------------------
+#Create a Dir ubuntu want to install
+
+mkdir -p ~/ubuntu
+----------------------------------------------------------------------------------------------------------------
+
+#Change Directory
+
+cd ~/ubuntu
+----------------------------------------------------------------------------------------------------------------
+
+#download Ubuntu24 Image
+
+wget https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.4-base-arm64.tar.gz -O ubuntu.tar.gz
+----------------------------------------------------------------------------------------------------------------
+
+#install PRoot
+
+pkg install proot
+----------------------------------------------------------------------------------------------------------------
+
+#Extract Ubuntu24
+
+proot --link2symlink tar -xzf ubuntu.tar.gz
+----------------------------------------------------------------------------------------------------------------
+
+#Remove downloaded Image if wanted
+
+rm ubuntu.tar.gz
+----------------------------------------------------------------------------------------------------------------
+
+#Create Launcher for Ubuntu24
+
+cat > ~/ubuntu24 <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+
+# Preserve Termux's legacy library environment
+export LD_LIBRARY_PATH="$PREFIX/lib"
+unset LD_PRELOAD
+
+ROOTFS="$HOME/ubuntu"
+
+if [ ! -f "$ROOTFS/usr/bin/bash" ]; then
+    echo "Ubuntu root filesystem not found: $ROOTFS"
+    exit 1
+fi
+
+exec proot --link2symlink -0 \
+    -r "$ROOTFS" \
+    -b /dev \
+    -b /proc \
+    -b /sys \
+    -w / \
+    /lib/ld-linux-aarch64.so.1 \
+    /usr/bin/env -i \
+    HOME=/root \
+    USER=root \
+    LOGNAME=root \
+    HOSTNAME=jks-server \
+    SHELL=/bin/bash \
+    TERM="${TERM:-xterm-256color}" \
+    LANG=C.UTF-8 \
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    /usr/bin/bash --login "$@"
+EOF
+----------------------------------------------------------------------------------------------------------------
+
+#Activate Launcher
+
+chmod +x ~/ubuntu24
+----------------------------------------------------------------------------------------------------------------
+
+#Currently it is accesible by ~/ubunut24 command so now make it run by only ubuntu24
+
+mkdir -p ~/bin
+ln -sf ~/ubuntu24 ~/bin/ubuntu24
+echo 'export PATH="$HOME/bin:$PATH"' >> ~/.bashrc
+source ~/.bashrc
+----------------------------------------------------------------------------------------------------------------
+
+#Adding Hostname of jks-server
+
+echo "jks-server" > /etc/hostname
+hostname jks-server
+
+cat > /etc/hosts <<'EOF'
+127.0.0.1 localhost
+127.0.1.1 jks-server
+::1 localhost ip6-localhost ip6-loopback
+EOF
+----------------------------------------------------------------------------------------------------------------
+
+#After hostname addition relaunch ubuntu
+
+exit
+ubuntu24
+----------------------------------------------------------------------------------------------------------------
+
+#some commands to check hostname config
+
+whoami
+hostname
+echo "$HOSTNAME"
+cat /etc/hostname
+cat /etc/hosts
+----------------------------------------------------------------------------------------------------------------
+
+#Solve Dns probem
+
+ls -l /etc/resolv.conf
+cat /etc/resolv.conf
+
+rm -f /etc/resolv.conf
+
+cat > /etc/resolv.conf <<'EOF'
+nameserver 1.1.1.1
+nameserver 8.8.8.8
+EOF
+----------------------------------------------------------------------------------------------------------------
+
+#check internet solved or not
+
+getent hosts ports.ubuntu.com
+----------------------------------------------------------------------------------------------------------------
+
+#Now update ubuntu
+
+apt update
+----------------------------------------------------------------------------------------------------------------
